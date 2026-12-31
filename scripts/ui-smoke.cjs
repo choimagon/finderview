@@ -4,7 +4,7 @@ const path = require('node:path');
 const { chromium } = require('playwright-core');
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
-module.exports = async function smoke(port, ready, done, externalLog, workspace) {
+module.exports = async function smoke(port, ready, done, externalLog, workspace, mode = 'editor') {
   let browser;
   try {
     const deadline = Date.now() + 45000;
@@ -28,7 +28,13 @@ module.exports = async function smoke(port, ready, done, externalLog, workspace)
     }
     const waitColumns = count => frame.waitForFunction(expected => document.querySelectorAll('#columns .column').length === expected && document.getElementById('columns').getAttribute('aria-busy') === 'false', count);
     const row = name => frame.locator('.entry').filter({ has: frame.getByText(name, { exact: true }) });
+    const panelMode = mode === 'panel';
+    const waitFinderViewShown = async () => {
+      if (panelMode) await page.locator('.part.panel').waitFor({ state: 'visible' });
+      else await page.locator('.tab.active').filter({ hasText: 'FinderView' }).waitFor();
+    };
     await waitColumns(1);
+    assert.equal(await frame.evaluate(() => document.body.classList.contains('host-panel')), panelMode, 'Host class must match the configured open location');
     for (const name of ['excluded.tmp', 'build-folder', 'pair.js', '.git']) assert.equal(await row(name).count(), 0);
     for (const name of ['mac-hidden.txt', '.hidden', 'standalone.js']) assert.equal(await row(name).count(), 1);
     for (const name of ['수정본.docx', '의견.pdf', '실험 결과.xlsx', '발표.pptx', 'README.md', '분석.py', '<script>& # %.txt']) assert.equal(await row(name).count(), 1, `${name} must appear in real webview`);
@@ -62,8 +68,13 @@ module.exports = async function smoke(port, ready, done, externalLog, workspace)
     await frame.locator('#context [data-action="open"]').click();
     await page.locator('.tab.active').filter({ hasText: 'README.md' }).waitFor();
     await page.getByRole('button', { name: 'FinderView: Open', exact: true }).click();
-    await page.locator('.tab.active').filter({ hasText: 'FinderView' }).waitFor();
-    assert.equal(await page.locator('.tab').filter({ hasText: 'FinderView' }).count(), 1, 'Toolbar button must reuse the existing explorer tab');
+    await waitFinderViewShown();
+    if (panelMode) {
+      assert.equal(await page.locator('.part.panel').isVisible(), true, 'Bottom panel must stay visible');
+      assert.equal(await page.locator('.tab').filter({ hasText: 'FinderView' }).count(), 0, 'Panel mode must not create an editor tab');
+    } else {
+      assert.equal(await page.locator('.tab').filter({ hasText: 'FinderView' }).count(), 1, 'Toolbar button must reuse the existing explorer tab');
+    }
     await row('논문 자료').click();
     await waitColumns(2);
     await row('리비전').click();
@@ -72,13 +83,15 @@ module.exports = async function smoke(port, ready, done, externalLog, workspace)
     await frame.locator('#context [data-action="open"]').click();
     await page.locator('.tab.active').filter({ hasText: '현재 문서.md' }).waitFor();
     await page.getByRole('button', { name: 'FinderView: Open', exact: true }).click();
-    await page.locator('.tab.active').filter({ hasText: 'FinderView' }).waitFor();
+    await waitFinderViewShown();
     await waitColumns(3);
     await frame.waitForFunction(() => document.querySelector('.entry.selected .filename') && document.getElementById('metadata').textContent.includes('현재 문서.md'));
     assert.equal(await row('현재 문서.md').getAttribute('aria-selected'), 'true');
     await page.screenshot({ path: path.resolve(__dirname, '../artifacts/finderview-toolbar.png') });
     await require('./management-smoke.cjs')(frame,page,workspace);
-    console.log('PASS editor title FinderView icon: click opens existing explorer tab');
+    console.log(panelMode
+      ? 'PASS editor title FinderView icon: click focuses the existing bottom panel view'
+      : 'PASS editor title FinderView icon: click opens existing explorer tab');
     console.log(`PASS real Webview UI: all file types, escaped names, 4 columns, empty folder, ancestor reset, metadata, hidden files, sorting, context menu, double-click dispatches external opening; context menu opens editor. Screenshot: ${artifact}`);
   } finally {
     await fs.writeFile(done, 'done');

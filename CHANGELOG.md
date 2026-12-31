@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Localize the FinderView interface, dialogs, and error messages into English, Simplified Chinese, and Traditional Chinese, in addition to Korean. Select the language with the new `finderview.language` setting (`auto` follows the VS Code display language).
+- Dock FinderView in the bottom Panel via a contributed webview view and `registerWebviewViewProvider`; the new `finderview.openLocation` setting switches between `panel` (default) and the previous `editor` tab behavior. Panel mode uses a compact layout and keeps the view alive when hidden.
 
 ## 0.2.4
 

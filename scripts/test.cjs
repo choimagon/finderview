@@ -6,7 +6,7 @@ const { runTests, downloadAndUnzipVSCode } = require('@vscode/test-electron');
 const smoke = require('./ui-smoke.cjs');
 const execute = require('node:util').promisify(require('node:child_process').execFile);
 
-async function main() {
+async function runMode(mode) {
   const temporary = await fs.mkdtemp(path.join(os.tmpdir(), 'column-explorer-test-'));
   const workspace = path.join(temporary, '한글 워크스페이스 #');
   await fs.mkdir(path.join(workspace, '논문 자료', '리비전', '세 번째'), { recursive: true });
@@ -36,7 +36,7 @@ async function main() {
   }
   const port = await new Promise(resolve => { const server = net.createServer(); server.listen(0, '127.0.0.1', () => { const number = server.address().port; server.close(() => resolve(number)); }); });
   await fs.mkdir(path.join(temporary, 'profile', 'User'), {recursive:true});
-  await fs.writeFile(path.join(temporary, 'profile', 'User', 'settings.json'), JSON.stringify({'window.dialogStyle':'custom','finderview.language':'ko'}));
+  await fs.writeFile(path.join(temporary, 'profile', 'User', 'settings.json'), JSON.stringify({'window.dialogStyle':'custom','finderview.language':'ko','finderview.openLocation':mode}));
   const ready = path.join(temporary, 'ui-ready');
   const done = path.join(temporary, 'ui-done');
   const externalLog = path.join(temporary, 'external-open');
@@ -49,12 +49,19 @@ async function main() {
       extensionTestsEnv: { COLUMN_EXPLORER_TEST_WORKSPACE: workspace, COLUMN_EXPLORER_UI_READY: ready, COLUMN_EXPLORER_UI_DONE: done, COLUMN_EXPLORER_EXTERNAL_LOG: externalLog },
       launchArgs: [workspace, '--user-data-dir', path.join(temporary, 'profile'), '--extensions-dir', path.join(temporary, 'extensions'), `--remote-debugging-port=${port}`, '--disable-workspace-trust', '--skip-welcome', '--skip-release-notes', '--disable-telemetry'],
     });
-    const results = await Promise.allSettled([tests, smoke(port, ready, done, externalLog, workspace).then(value => { browser = value; })]);
+    const results = await Promise.allSettled([tests, smoke(port, ready, done, externalLog, workspace, mode).then(value => { browser = value; })]);
     const failures=results.filter(result=>result.status==='rejected');
-    if(failures.length) throw new AggregateError(failures.map(result=>result.reason),'VS Code integration/UI checks failed');
+    if(failures.length) throw new AggregateError(failures.map(result=>result.reason),`VS Code integration/UI checks failed (${mode} mode)`);
   } finally {
     if (browser) await browser.close().catch(() => {});
     await fs.rm(temporary, { recursive: true, force: true });
+  }
+}
+
+async function main() {
+  for (const mode of ['panel', 'editor']) {
+    console.log(`=== FinderView tests: ${mode} mode ===`);
+    await runMode(mode);
   }
 }
 

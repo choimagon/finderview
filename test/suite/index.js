@@ -154,8 +154,9 @@ exports.run = async function run() {
     this.confirm = async () => ++trashInvocation > 1;
     return originalTrash.call(this,values);
   };
+  assert.ok((await vscode.commands.getCommands(true)).includes('finderview.view.focus'), 'Contributed bottom panel view focus command must exist');
   await vscode.commands.executeCommand('columnExplorer.open');
-  console.log('PASS Column Explorer command created a real WebviewPanel in the Extension Development Host');
+  console.log('PASS FinderView command opened a real webview in the Extension Development Host');
   if (process.env.COLUMN_EXPLORER_UI_READY) {
     await fs.writeFile(process.env.COLUMN_EXPLORER_UI_READY, 'ready');
     const deadline = Date.now() + 120000;

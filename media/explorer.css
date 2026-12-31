@@ -382,3 +382,55 @@ button:disabled {
   font: inherit;
   font-weight: 700;
 }
+
+/* Bottom Panel host: the panel tab already shows "FinderView", and vertical
+   space is scarce, so use compact chrome and a panel-colored background. */
+body.host-panel {
+  background: var(--vscode-panel-background, var(--vscode-editor-background));
+}
+body.host-panel .brand {
+  display: none;
+}
+body.host-panel .toolbar {
+  padding: 6px 10px;
+  gap: 8px;
+}
+body.host-panel .actions {
+  gap: 6px;
+}
+body.host-panel button,
+body.host-panel select {
+  padding: 3px 6px;
+}
+body.host-panel .drop-help {
+  padding: 3px 7px;
+  font-size: 12px;
+  gap: 4px;
+}
+body.host-panel .pathbar {
+  min-height: 26px;
+  padding: 4px 10px;
+}
+body.host-panel .column-header {
+  padding: 7px 10px 5px;
+}
+body.host-panel .entries {
+  padding: 0 4px 6px;
+}
+body.host-panel .entry {
+  min-height: 25px;
+  padding: 3px 6px;
+}
+body.host-panel footer {
+  min-height: 0;
+  padding: 5px 10px;
+  gap: 4px 12px;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+body.host-panel .meta-path {
+  flex-basis: auto;
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+}

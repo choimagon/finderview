@@ -10,6 +10,11 @@ VS Code 워크스페이스를 macOS Finder의 열 보기처럼 탐색하세요. 
 2. Click the FinderView logo in the editor's top-right toolbar, or run **FinderView: Open** from the Command Palette.
 3. FinderView expands the path to the current editor's file and selects it. When no file is active, a new view starts at the workspace root.
 
+## Settings
+
+- `finderview.openLocation`: `panel` (default) docks FinderView in the bottom Panel next to Terminal and Problems; `editor` opens it as an editor tab instead.
+- `finderview.language`: `auto` (default, follows the VS Code display language), `en`, `zh-TW`, `zh-CN`, or `ko`.
+
 ## Features / 주요 기능
 
 - **Column navigation:** click a folder to show its children in the next column; click it again to collapse the child columns. Refresh preserves collapsed folders. Changing an ancestor clears the old path.

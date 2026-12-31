@@ -72,7 +72,14 @@ module.exports = async function managementSmoke(frame, page, workspace) {
   await row('논문 자료').click();
   await frame.waitForFunction(()=>document.querySelectorAll('#columns .column').length===2 && document.getElementById('columns').getAttribute('aria-busy')==='false');
   await frame.evaluate(()=>{const el=document.getElementById('columns');el.style.scrollBehavior='auto';el.scrollLeft=0;});
-  await row('다른 폴더').scrollIntoViewIfNeeded();
+  for (let attempt = 0; ; attempt++) {
+    try { await row('다른 폴더').scrollIntoViewIfNeeded(); break; }
+    catch (error) {
+      if (attempt >= 10) throw error;
+      await waitIdle();
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+  }
   const nativeSource=path.join(path.dirname(workspace),'outside','외부 실제 드래그 #.txt');
   const nativeBytes=Buffer.from([5,255,0,81,90]);await fs.writeFile(nativeSource,nativeBytes);
   await frame.evaluate(()=>document.addEventListener('drop',event=>{globalThis.nativeDropReceipt={trusted:event.isTrusted,shift:event.shiftKey,files:event.dataTransfer?.files.length,types:Array.from(event.dataTransfer?.types||[])};},{capture:true,once:true}));
@@ -91,7 +98,7 @@ module.exports = async function managementSmoke(frame, page, workspace) {
   await row('다른 폴더').click();
   await row('외부 실제 드래그 #.txt').waitFor();
   await frame.locator('#sort').selectOption('modified');
-  await frame.waitForFunction(()=>document.getElementById('sort').value==='modified' && document.getElementById('columns').getAttribute('aria-busy')==='false');
+  await frame.waitForFunction(()=>document.getElementById('sort').value==='modified' && document.getElementById('columns').getAttribute('aria-busy')==='false' && document.querySelector('.column .entry .filename')?.textContent==='다른 폴더');
   assert.equal(await frame.locator('.column').first().locator('.filename').first().textContent(),'다른 폴더','Recently changed target folder sorts first');
   console.log('PASS native external drop with Shift onto a closed folder: exact destination and binary bytes, source preserved; click collapse/expand and refresh verified');
   const artifact=path.resolve(__dirname,'../artifacts/finderview-file-management.png');
