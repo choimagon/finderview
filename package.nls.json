@@ -1,3 +1,12 @@
 {
-  "columnExplorer.open.title": "FinderView: Open"
+  "columnExplorer.open.title": "FinderView: Open",
+  "finderview.configuration.language.description": "Language used by the FinderView interface. 'auto' follows the VS Code display language.",
+  "finderview.configuration.language.auto": "Follow the VS Code display language",
+  "finderview.configuration.language.en": "English",
+  "finderview.configuration.language.zh-TW": "繁體中文",
+  "finderview.configuration.language.zh-CN": "简体中文",
+  "finderview.configuration.language.ko": "한국어",
+  "finderview.configuration.openLocation.description": "Where FinderView opens. 'panel' docks it in the bottom Panel; 'editor' opens it as an editor tab.",
+  "finderview.configuration.openLocation.panel": "Dock in the bottom Panel",
+  "finderview.configuration.openLocation.editor": "Open as an editor tab"
 }

@@ -1,3 +1,12 @@
 {
-  "columnExplorer.open.title": "FinderView: 打开"
+  "columnExplorer.open.title": "FinderView: 打开",
+  "finderview.configuration.language.description": "FinderView 界面使用的语言。'auto' 跟随 VS Code 显示语言。",
+  "finderview.configuration.language.auto": "跟随 VS Code 显示语言",
+  "finderview.configuration.language.en": "English",
+  "finderview.configuration.language.zh-TW": "繁體中文",
+  "finderview.configuration.language.zh-CN": "简体中文",
+  "finderview.configuration.language.ko": "한국어",
+  "finderview.configuration.openLocation.description": "FinderView 的打开位置。'panel' 停靠在底部面板；'editor' 以编辑器标签页打开。",
+  "finderview.configuration.openLocation.panel": "停靠在底部面板",
+  "finderview.configuration.openLocation.editor": "作为编辑器标签页打开"
 }

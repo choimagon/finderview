@@ -20,24 +20,6 @@
     "onView:finderview.view"
   ],
   "contributes": {
-    "commands": [
-      {
-        "command": "columnExplorer.open",
-        "title": "%columnExplorer.open.title%",
-        "icon": {
-          "light": "media/finderview-light.svg",
-          "dark": "media/finderview-dark.svg"
-        }
-      }
-    ],
-    "menus": {
-      "editor/title": [
-        {
-          "command": "columnExplorer.open",
-          "group": "navigation@1"
-        }
-      ]
-    },
     "viewsContainers": {
       "panel": [
         {
@@ -56,22 +38,27 @@
         }
       ]
     },
+    "commands": [
+      {
+        "command": "columnExplorer.open",
+        "title": "%columnExplorer.open.title%",
+        "icon": {
+          "light": "media/finderview-light.svg",
+          "dark": "media/finderview-dark.svg"
+        }
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "columnExplorer.open",
+          "group": "navigation@1"
+        }
+      ]
+    },
     "configuration": {
       "title": "FinderView",
       "properties": {
-        "finderview.openLocation": {
-          "type": "string",
-          "enum": [
-            "panel",
-            "editor"
-          ],
-          "enumDescriptions": [
-            "Dock in the bottom Panel",
-            "Open as an editor tab"
-          ],
-          "default": "panel",
-          "description": "Where FinderView opens. 'panel' docks it in the bottom Panel; 'editor' opens it as an editor tab."
-        },
         "finderview.language": {
           "type": "string",
           "enum": [
@@ -82,14 +69,27 @@
             "ko"
           ],
           "enumDescriptions": [
-            "Follow the VS Code display language",
-            "English",
-            "繁體中文",
-            "简体中文",
-            "한국어"
+            "%finderview.configuration.language.auto%",
+            "%finderview.configuration.language.en%",
+            "%finderview.configuration.language.zh-TW%",
+            "%finderview.configuration.language.zh-CN%",
+            "%finderview.configuration.language.ko%"
           ],
           "default": "auto",
-          "description": "Language used by the FinderView interface. 'auto' follows the VS Code display language."
+          "description": "%finderview.configuration.language.description%"
+        },
+        "finderview.openLocation": {
+          "type": "string",
+          "enum": [
+            "panel",
+            "editor"
+          ],
+          "enumDescriptions": [
+            "%finderview.configuration.openLocation.panel%",
+            "%finderview.configuration.openLocation.editor%"
+          ],
+          "default": "panel",
+          "description": "%finderview.configuration.openLocation.description%"
         }
       }
     }
