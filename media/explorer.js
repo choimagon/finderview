@@ -2,6 +2,30 @@
   "use strict";
   const vscode = acquireVsCodeApi();
   const $ = (id) => document.getElementById(id);
+  let messages = {};
+  try {
+    messages = JSON.parse($("i18n")?.textContent || "{}") || {};
+  } catch {
+    messages = {};
+  }
+  const t = (key, vars) => {
+    let value = messages[key];
+    if (typeof value !== "string") value = key;
+    if (vars)
+      for (const [name, replacement] of Object.entries(vars))
+        value = value.split(`{${name}}`).join(String(replacement));
+    return value;
+  };
+  const applyI18n = () => {
+    if (typeof document.querySelectorAll !== "function") return;
+    for (const el of document.querySelectorAll("[data-i18n]"))
+      el.textContent = t(el.dataset.i18n);
+    for (const el of document.querySelectorAll("[data-i18n-title]"))
+      el.title = t(el.dataset.i18nTitle);
+    for (const el of document.querySelectorAll("[data-i18n-aria]"))
+      el.setAttribute("aria-label", t(el.dataset.i18nAria));
+  };
+  applyI18n();
   const columns = $("columns");
   const menu = $("context");
   let state = { columns: [], roots: [] };
@@ -107,21 +131,21 @@
           : "name";
     $("activity").textContent =
       next.operationBusy || localBusy
-        ? "파일 작업 중…"
+        ? t("status.working")
         : next.busy
-          ? "불러오는 중…"
-          : `${next.columns.length}개 열`;
+          ? t("status.loading")
+          : t("status.columnCount", { count: next.columns.length });
     columns.setAttribute("aria-busy", String(!!next.busy));
     $("error").hidden = !next.error;
     $("error").textContent = next.error || "";
     $("breadcrumb").textContent =
-      next.columns.map((column) => column.name).join("  ›  ") || "워크스페이스";
+      next.columns.map((column) => column.name).join("  ›  ") || t("toolbar.workspace");
     columns.replaceChildren();
     if (!next.roots.length) {
       const welcome = node("div", "welcome");
       welcome.append(
-        node("strong", "", "탐색할 워크스페이스가 없습니다"),
-        node("span", "", "VS Code에서 폴더 또는 워크스페이스를 열어 주세요."),
+        node("strong", "", t("status.noWorkspace")),
+        node("span", "", t("status.openWorkspacePrompt")),
       );
       columns.append(welcome);
     }
@@ -144,7 +168,7 @@
           node(
             "div",
             "empty",
-            column.error || (next.busy ? "불러오는 중…" : "빈 폴더입니다"),
+            column.error || (next.busy ? t("status.loading") : t("status.emptyFolder")),
           ),
         );
       column.entries.forEach((entry) => {
@@ -180,7 +204,7 @@
         if (entry.directory) {
           const expanded = next.columns[index + 1]?.uri === entry.uri;
           button.setAttribute("aria-expanded", String(expanded));
-          button.title = `${entry.name} · 클릭: 펼치기/접기 · 외부 파일: Shift를 누른 채 여기에 놓기`;
+          button.title = t("status.folderTooltip", { name: entry.name });
           button.append(node("span", "arrow", expanded ? "⌄" : "›"));
         }
         button.addEventListener("click", (event) => {
@@ -246,7 +270,7 @@
         node(
           "span",
           "meta-detail",
-          [meta.extension || "확장자 없음", formatSize(meta.size)]
+          [meta.extension || t("status.noExtension"), formatSize(meta.size)]
             .filter(Boolean)
             .join(" · "),
         ),
@@ -256,11 +280,11 @@
       metadata.append(path);
     } else
       metadata.append(
-        node("span", "hint", "폴더를 선택해 탐색하세요"),
+        node("span", "hint", t("toolbar.hintSelectFolder")),
         node(
           "span",
           "key-hint",
-          "↑ ↓ 선택 · → 열기 · ← 이전 열 · Enter 파일 열기",
+          t("status.keyHintMetadata"),
         ),
       );
     columns.scrollLeft = horizontal;
@@ -287,12 +311,12 @@
     columns.setAttribute("aria-busy", String(!!state.busy || busy));
     if (!busy)
       $("activity").textContent = state.busy
-        ? "불러오는 중…"
-        : `${state.columns.length}개 열`;
-    else if (!$("activity").textContent.startsWith("파일 추가 "))
-      $("activity").textContent = "파일 작업 중…";
+        ? t("status.loading")
+        : t("status.columnCount", { count: state.columns.length });
+    else if (!$("activity").textContent.startsWith(`${t("status.addingFilesPrefix")} `))
+      $("activity").textContent = t("status.working");
     $("selection-count").textContent = selectedUris.size
-      ? `${selectedUris.size}개 선택`
+      ? t("status.selectedCount", { count: selectedUris.size })
       : "";
     for (const button of menu.querySelectorAll("button")) {
       if (["add", "move", "rename", "trash"].includes(button.dataset.action))
@@ -337,7 +361,7 @@
         pending.delete(requestId);
         reject(
           new Error(
-            "파일 작업 응답이 지연되고 있습니다. 작업 결과를 확인한 뒤 새로고침하세요.",
+            t("status.operationTimeout"),
           ),
         );
       }, 600000);
@@ -348,7 +372,7 @@
   async function perform(action, values) {
     if (state.operationBusy || localBusy) return;
     if (action !== "add" && !values.uris?.length) {
-      showError("파일 또는 폴더를 선택하세요.");
+      showError(t("status.selectFileOrFolder"));
       return;
     }
     localBusy = true;
@@ -386,7 +410,7 @@
       clearDropHighlights();
       element.classList.add("drop-target");
       $("activity").textContent =
-        `${name || state.columns.at(-1)?.name || "현재 폴더"}에 ${event.dataTransfer.dropEffect === "move" ? "이동" : "복사"}`;
+        t(event.dataTransfer.dropEffect === "move" ? "status.dropMoveTo" : "status.dropCopyTo", { target: name || state.columns.at(-1)?.name || t("status.currentFolder") });
     });
     element.addEventListener("dragleave", (event) => {
       if (!element.contains?.(event.relatedTarget))
@@ -399,7 +423,7 @@
       if (state.operationBusy || localBusy) return;
       const destination = typeof target === "function" ? target() : target;
       if (!destination) {
-        showError("먼저 파일을 넣을 폴더를 여세요.");
+        showError(t("status.openFolderFirst"));
         return;
       }
       const transfer = event.dataTransfer;
@@ -411,7 +435,7 @@
             !Array.isArray(uris) ||
             uris.some((uri) => typeof uri !== "string")
           )
-            throw new Error("드래그한 경로가 올바르지 않습니다.");
+            throw new Error(t("status.invalidDragPath"));
           void perform("transfer", {
             uris,
             target: destination,
@@ -452,7 +476,7 @@
         void perform("transfer", { uris, target: destination, copy: true });
       else
         showError(
-          "이 항목을 가져올 수 없습니다. Shift를 누른 채 놓거나 우클릭 → 파일 추가를 사용하세요.",
+          t("status.dropUnsupported"),
         );
     });
   }
@@ -491,10 +515,10 @@
       let total = 0;
       const add = (entry) => {
         if (entries.length >= 10000)
-          throw new Error("한 번에 추가할 수 있는 항목 수는 10,000개입니다.");
+          throw new Error(t("status.tooManyItems"));
         total += entry.file?.size || 0;
         if (total > 1024 * 1024 * 1024)
-          throw new Error("한 번에 추가할 수 있는 파일 총 크기는 1GB입니다.");
+          throw new Error(t("status.tooLarge"));
         entries.push(entry);
       };
       for (const root of roots)
@@ -533,7 +557,7 @@
           }
         }
         completed++;
-        $("activity").textContent = `파일 추가 ${completed}/${entries.length}`;
+        $("activity").textContent = `${t("status.addingFilesPrefix")} ${completed}/${entries.length}`;
       }
       await requestOperation("upload-finish", { uploadId });
       uploadId = undefined;
@@ -695,7 +719,7 @@
       if (event.data.ok) request.resolve(event.data);
       else
         request.reject(
-          new Error(event.data.error || "파일 작업에 실패했습니다."),
+          new Error(event.data.error || t("status.operationFailed")),
         );
     }
   });

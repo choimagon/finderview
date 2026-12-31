@@ -5,8 +5,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
+const i18n = require('../out/i18nMessages');
 
-function harness() {
+function harness(locale = 'ko') {
   const elements = new Map();
   const messages = [];
   const document = { activeElement: null, listeners: {}, addEventListener(name, fn) { this.listeners[name] = fn; } };
@@ -35,6 +36,7 @@ function harness() {
   }
   document.createElement = tag => new Element(tag);
   document.getElementById = id => { if (!elements.has(id)) elements.set(id, new Element('div')); return elements.get(id); };
+  document.getElementById('i18n').textContent = JSON.stringify(i18n.messages[locale]);
   const window = { addEventListener(name, fn) { this[name] = fn; } };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../media/explorer.js'), 'utf8'), {
     setTimeout: () => 0, clearTimeout: () => {}, btoa, document, window, acquireVsCodeApi: () => ({ postMessage: message => messages.push(message) }), innerWidth: 1000, innerHeight: 800,
@@ -284,4 +286,45 @@ test('mixed directory and standalone File drops preserve both and empty director
   assert.deepEqual(chunks.filter(message => message.directory).map(message => message.relativePath), ['가져온 폴더', '가져온 폴더/빈 폴더']);
   assert.deepEqual(chunks.filter(message => !message.directory).map(message => message.relativePath), ['가져온 폴더/안쪽 파일.txt', '바깥 파일.bin']);
   assert.deepEqual(Buffer.from(chunks.find(message => message.relativePath === '바깥 파일.bin').data, 'base64'), Buffer.from([0, 255]));
+});
+
+
+test('all locales define the same non-empty keys as Korean', () => {
+  const base = Object.keys(i18n.messages.ko).sort();
+  for (const locale of Object.keys(i18n.messages)) {
+    assert.deepEqual(Object.keys(i18n.messages[locale]).sort(), base, `${locale} keys`);
+    for (const key of base)
+      assert.ok(i18n.messages[locale][key].length > 0, `${locale}:${key} must not be empty`);
+  }
+});
+
+test('normalizes VS Code locales and translates placeholders', () => {
+  assert.equal(i18n.normalizeLocale('zh-tw'), 'zh-TW');
+  assert.equal(i18n.normalizeLocale('zh-HK'), 'zh-TW');
+  assert.equal(i18n.normalizeLocale('zh-cn'), 'zh-CN');
+  assert.equal(i18n.normalizeLocale('zh'), 'zh-CN');
+  assert.equal(i18n.normalizeLocale('ko'), 'ko');
+  assert.equal(i18n.normalizeLocale('fr'), 'en');
+  assert.equal(i18n.normalizeLocale(undefined), 'en');
+  assert.equal(i18n.translate('en', 'status.selectedCount', { count: 3 }), '3 selected');
+  assert.equal(i18n.translate('zh-TW', 'status.selectedCount', { count: 3 }), '已選 3 項');
+  assert.equal(i18n.translate('zh-CN', 'status.selectedCount', { count: 3 }), '已选 3 项');
+});
+
+test('renders English and Traditional Chinese UI text when the locale changes', () => {
+  const en = harness('en');
+  en.render(state([]));
+  assert.equal(en.elements.get('columns').querySelector('.empty').textContent, 'Empty folder');
+  const files = ['a.txt', 'b.txt'].map(name => entry(name));
+  en.render(state(files));
+  const rows = en.elements.get('columns').querySelectorAll('.entry');
+  rows[0].fire('click'); rows[1].fire('click', { ctrlKey: true });
+  assert.equal(en.elements.get('selection-count').textContent, '2 selected');
+  const tw = harness('zh-TW');
+  tw.render(state([]));
+  assert.equal(tw.elements.get('columns').querySelector('.empty').textContent, '空資料夾');
+  tw.render(state(files));
+  const twRows = tw.elements.get('columns').querySelectorAll('.entry');
+  twRows[0].fire('click'); twRows[1].fire('click', { ctrlKey: true });
+  assert.equal(tw.elements.get('selection-count').textContent, '已選 2 項');
 });

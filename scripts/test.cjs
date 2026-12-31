@@ -36,7 +36,7 @@ async function main() {
   }
   const port = await new Promise(resolve => { const server = net.createServer(); server.listen(0, '127.0.0.1', () => { const number = server.address().port; server.close(() => resolve(number)); }); });
   await fs.mkdir(path.join(temporary, 'profile', 'User'), {recursive:true});
-  await fs.writeFile(path.join(temporary, 'profile', 'User', 'settings.json'), JSON.stringify({'window.dialogStyle':'custom'}));
+  await fs.writeFile(path.join(temporary, 'profile', 'User', 'settings.json'), JSON.stringify({'window.dialogStyle':'custom','finderview.language':'ko'}));
   const ready = path.join(temporary, 'ui-ready');
   const done = path.join(temporary, 'ui-done');
   const externalLog = path.join(temporary, 'external-open');

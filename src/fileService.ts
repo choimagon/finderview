@@ -4,6 +4,7 @@ import { realpath } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { visibleNames } from "./visibility";
+import { t } from "./i18n";
 import { Entry, Metadata } from "./messageTypes";
 const execute = promisify(execFile);
 export class FileService {
@@ -12,9 +13,9 @@ export class FileService {
     if (
       uri.path.split("/").some((segment) => segment === ".." || segment === ".")
     )
-      throw new Error("상대 경로 세그먼트는 허용하지 않습니다.");
+      throw new Error(t("error.relativeSegment"));
     if (uri.query || uri.fragment)
-      throw new Error("쿼리 또는 fragment가 있는 경로는 지원하지 않습니다.");
+      throw new Error(t("error.queryUnsupported"));
     const roots = vscode.workspace.workspaceFolders ?? [];
     const contains = (root: string, target: string) =>
       target === root ||
@@ -26,7 +27,7 @@ export class FileService {
         contains(r.uri.path, uri.path),
     );
     if (!root)
-      throw new Error("워크스페이스 외부 경로에는 접근할 수 없습니다.");
+      throw new Error(t("error.outsideWorkspace"));
     if (uri.scheme === "file") {
       const [base, target] = await Promise.all([
         realpath(root.uri.fsPath),
@@ -38,7 +39,7 @@ export class FileService {
         relative.startsWith(".." + path.sep) ||
         path.isAbsolute(relative)
       )
-        throw new Error("워크스페이스 외부를 가리키는 심볼릭 링크입니다.");
+        throw new Error(t("error.symlinkOutside"));
     } else {
       // Remote providers cannot guarantee a symlink's resolved boundary.
       const relative = uri.path
@@ -53,7 +54,7 @@ export class FileService {
           vscode.FileType.SymbolicLink
         )
           throw new Error(
-            "원격 심볼릭 링크는 안전한 경계 검증을 지원하지 않습니다.",
+            t("error.remoteSymlink"),
           );
       }
     }
@@ -131,10 +132,10 @@ export class FileService {
   async external(value: string): Promise<void> {
     const uri = await this.validate(value);
     if (uri.scheme !== "file" || vscode.env.remoteName)
-      throw new Error("외부 앱 실행은 로컬 파일 워크스페이스에서 지원합니다.");
+      throw new Error(t("error.externalLocalOnly"));
     if (!vscode.workspace.isTrusted)
       throw new Error(
-        "외부 앱 실행에는 신뢰할 수 있는 워크스페이스가 필요합니다.",
+        t("error.externalNeedsTrust"),
       );
     if (process.platform === "darwin")
       await execute("/usr/bin/open", [uri.fsPath]);
@@ -145,7 +146,7 @@ export class FileService {
         "url.dll,FileProtocolHandler",
         uri.fsPath,
       ]);
-    else throw new Error("현재 플랫폼에서 외부 앱 실행을 지원하지 않습니다.");
+    else throw new Error(t("error.externalUnsupportedPlatform"));
   }
   async open(value: string): Promise<void> {
     const uri = await this.validate(value);
@@ -153,8 +154,8 @@ export class FileService {
       await vscode.commands.executeCommand("vscode.open", uri);
     } catch {
       const action = await vscode.window.showWarningMessage(
-        "VS Code에서 열 수 없습니다. 설치된 뷰어를 확인하거나 외부 앱으로 여세요.",
-        "외부 앱으로 열기",
+        t("error.openInVSCodeFailed"),
+        t("toolbar.openExternal"),
       );
       if (action) await this.external(value);
     }

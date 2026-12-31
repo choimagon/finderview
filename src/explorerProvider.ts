@@ -2,6 +2,7 @@ import * as vscode from "vscode";
 import { randomBytes } from "node:crypto";
 import { FileService } from "./fileService";
 import { FileOperations } from "./fileOperations";
+import { messages, resolveLocale, t } from "./i18n";
 import {
   ExplorerState,
   ClientMessage,
@@ -39,6 +40,8 @@ export class ExplorerProvider implements vscode.Disposable {
         void this.receive(m);
       }),
       vscode.workspace.onDidChangeConfiguration((event) => {
+        if (event.affectsConfiguration("finderview.language"))
+          void this.initialize();
         if (
           event.affectsConfiguration("files.exclude") ||
           event.affectsConfiguration("explorer.excludeGitIgnore")
@@ -86,9 +89,12 @@ export class ExplorerProvider implements vscode.Disposable {
         vscode.Uri.joinPath(media, "index.html"),
       ),
     ).toString("utf8");
+    const locale = resolveLocale();
     const values: Record<string, string> = {
       cspSource: webview.cspSource,
       nonce: randomBytes(24).toString("hex"),
+      lang: locale,
+      i18n: JSON.stringify(messages[locale]).replace(/</g, "\\u003c"),
       scriptUri: webview
         .asWebviewUri(vscode.Uri.joinPath(media, "explorer.js"))
         .toString(),
@@ -127,7 +133,7 @@ export class ExplorerProvider implements vscode.Disposable {
           break;
         case "root": {
           if (!this.state.roots.some((r) => r.uri === message.uri))
-            throw new Error("유효한 루트를 선택하세요.");
+            throw new Error(t("error.invalidRoot"));
           this.state.root = message.uri;
           this.state.columns = [];
           this.state.metadata = undefined;
@@ -170,7 +176,7 @@ export class ExplorerProvider implements vscode.Disposable {
             );
           else {
             if (uri.scheme !== "file" || vscode.env.remoteName)
-              throw new Error("Finder / 파일 탐색기에서 열기는 로컬 파일만 지원합니다.");
+              throw new Error(t("error.revealLocalOnly"));
             await vscode.commands.executeCommand("revealFileInOS", uri);
           }
           break;
@@ -205,7 +211,7 @@ export class ExplorerProvider implements vscode.Disposable {
             typeof message.target !== "string" ||
             (message.copy !== undefined && typeof message.copy !== "boolean")
           )
-            throw new Error("대상 폴더가 올바르지 않습니다.");
+            throw new Error(t("error.invalidTarget"));
           reply.count = await this.operations.transfer(
             message.uris!,
             message.target,
@@ -214,11 +220,11 @@ export class ExplorerProvider implements vscode.Disposable {
           break;
         case "move": {
           if (!Array.isArray(message.uris) || !message.uris.length)
-            throw new Error("이동할 항목을 선택하세요.");
+            throw new Error(t("error.selectMoveItems"));
           for (const uri of message.uris) await this.files.validate(uri);
           const target = await vscode.window.showOpenDialog({
-            title: "선택한 항목을 이동할 워크스페이스 폴더",
-            openLabel: "여기로 이동",
+            title: t("error.moveDialogTitle"),
+            openLabel: t("error.moveDialogOpenLabel"),
             canSelectFiles: false,
             canSelectFolders: true,
             canSelectMany: false,
@@ -235,7 +241,7 @@ export class ExplorerProvider implements vscode.Disposable {
             message.uris.length !== 1 ||
             typeof message.uris[0] !== "string"
           )
-            throw new Error("이름을 바꿀 항목 한 개를 선택하세요.");
+            throw new Error(t("error.selectOneRename"));
           reply.count = await this.operations.rename(message.uris[0]);
           break;
         case "trash":
@@ -243,12 +249,12 @@ export class ExplorerProvider implements vscode.Disposable {
           break;
         case "add":
           if (typeof message.target !== "string")
-            throw new Error("파일을 넣을 폴더를 선택하세요.");
+            throw new Error(t("error.selectTargetFolder"));
           reply.count = await this.operations.addFromPicker(message.target);
           break;
         case "upload-start":
           if (typeof message.target !== "string")
-            throw new Error("파일을 넣을 폴더를 선택하세요.");
+            throw new Error(t("error.selectTargetFolder"));
           reply.uploadId = await this.operations.startUpload(message.target);
           break;
         case "upload-chunk":
@@ -257,7 +263,7 @@ export class ExplorerProvider implements vscode.Disposable {
             (message.directory !== undefined &&
               typeof message.directory !== "boolean")
           )
-            throw new Error("파일 전송 정보가 올바르지 않습니다.");
+            throw new Error(t("error.invalidTransfer"));
           await this.operations.upload(
             message.uploadId,
             message.relativePath!,
@@ -268,16 +274,16 @@ export class ExplorerProvider implements vscode.Disposable {
           break;
         case "upload-finish":
           if (typeof message.uploadId !== "string")
-            throw new Error("파일 전송 정보가 올바르지 않습니다.");
+            throw new Error(t("error.invalidTransfer"));
           reply.count = await this.operations.finishUpload(message.uploadId);
           break;
         case "upload-cancel":
           if (typeof message.uploadId !== "string")
-            throw new Error("파일 전송 정보가 올바르지 않습니다.");
+            throw new Error(t("error.invalidTransfer"));
           await this.operations.cancelUpload(message.uploadId);
           break;
         default:
-          throw new Error("지원하지 않는 파일 작업입니다.");
+          throw new Error(t("error.unsupportedOperation"));
       }
       reply.ok = true;
       if (
@@ -375,7 +381,7 @@ export class ExplorerProvider implements vscode.Disposable {
         const entry = column.entries.find(
           (item) => item.name === relative[index],
         );
-        if (!entry) throw new Error("현재 파일의 경로를 찾을 수 없습니다.");
+        if (!entry) throw new Error(t("error.currentPathNotFound"));
         column.selected = entry.uri;
         metadata = await this.files.metadata(entry.uri);
         if (!entry.directory) break;

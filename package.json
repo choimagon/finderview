@@ -22,7 +22,7 @@
     "commands": [
       {
         "command": "columnExplorer.open",
-        "title": "FinderView: Open",
+        "title": "%columnExplorer.open.title%",
         "icon": {
           "light": "media/finderview-light.svg",
           "dark": "media/finderview-dark.svg"
@@ -36,6 +36,30 @@
           "group": "navigation@1"
         }
       ]
+    },
+    "configuration": {
+      "title": "FinderView",
+      "properties": {
+        "finderview.language": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "en",
+            "zh-TW",
+            "zh-CN",
+            "ko"
+          ],
+          "enumDescriptions": [
+            "Follow the VS Code display language",
+            "English",
+            "繁體中文",
+            "简体中文",
+            "한국어"
+          ],
+          "default": "auto",
+          "description": "Language used by the FinderView interface. 'auto' follows the VS Code display language."
+        }
+      }
     }
   },
   "scripts": {

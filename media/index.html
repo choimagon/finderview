@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko">
+<html lang="{{lang}}">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -31,62 +31,69 @@
         ><strong>FinderView</strong>
       </div>
       <div class="actions">
-        <select id="roots" aria-label="워크스페이스 선택"></select>
+        <select id="roots" data-i18n-aria="toolbar.selectWorkspace"></select>
         <span
           class="drop-help"
-          title="외부 파일은 Shift를 누른 채 원하는 폴더 위에 놓으면 복사됩니다."
-          >외부 파일은 <kbd>Shift</kbd> + 드래그</span
-        >
+          data-i18n-title="toolbar.externalDropTitle"
+          ><span data-i18n="toolbar.externalFiles"></span
+          ><kbd>Shift</kbd> + <span data-i18n="toolbar.drag"></span
+        ></span>
         <span id="selection-count" role="status" aria-live="polite"></span>
         <button
           id="refresh"
-          title="새로고침 (Ctrl/Cmd+R)"
-          aria-label="새로고침"
+          data-i18n-title="toolbar.refreshTitle"
+          data-i18n-aria="toolbar.refresh"
         >
-          ↻ <span>새로고침</span>
+          ↻ <span data-i18n="toolbar.refresh"></span>
         </button>
         <label class="toggle"
-          ><input id="hidden" type="checkbox" /> 점(.) 파일</label
-        >
-        <select id="sort" aria-label="정렬">
-          <option value="folders">폴더 우선 · 이름순</option>
-          <option value="name">이름순</option>
-          <option value="modified">최근 수정순</option>
+          ><input id="hidden" type="checkbox" />
+          <span data-i18n="toolbar.dotFiles"></span
+        ></label>
+        <select id="sort" data-i18n-aria="toolbar.sort">
+          <option value="folders" data-i18n="toolbar.sortFoldersFirst"></option>
+          <option value="name" data-i18n="toolbar.sortName"></option>
+          <option value="modified" data-i18n="toolbar.sortModified"></option>
         </select>
       </div>
     </header>
     <div class="pathbar">
-      <span id="breadcrumb">워크스페이스</span
+      <span id="breadcrumb" data-i18n="toolbar.workspace"></span
       ><span id="activity" role="status" aria-live="polite"></span>
     </div>
     <div id="error" role="alert" hidden></div>
-    <main id="columns" aria-label="열 탐색기" aria-busy="false"></main>
+    <main
+      id="columns"
+      data-i18n-aria="toolbar.columnsAria"
+      aria-busy="false"
+    ></main>
     <footer id="metadata" aria-live="polite">
-      <span class="hint">폴더를 선택해 탐색하세요</span
-      ><span class="key-hint"
-        >드래그로 이동 · ⌘/Ctrl·Shift 다중 선택 · Delete 휴지통</span
-      >
+      <span class="hint" data-i18n="toolbar.hintSelectFolder"></span
+      ><span class="key-hint" data-i18n="toolbar.keyHint"></span>
     </footer>
-    <div id="context" role="menu" aria-label="파일 작업" hidden>
-      <button role="menuitem" data-action="open">VS Code에서 열기</button>
-      <button role="menuitem" data-action="external">외부 앱으로 열기</button>
-      <button role="menuitem" data-action="reveal">
-        Finder / 파일 탐색기에서 열기
-      </button>
-      <button role="menuitem" data-action="copy">경로 복사</button>
+    <div
+      id="context"
+      role="menu"
+      data-i18n-aria="toolbar.fileActions"
+      hidden
+    >
+      <button role="menuitem" data-action="open" data-i18n="toolbar.openInVSCode"></button>
+      <button role="menuitem" data-action="external" data-i18n="toolbar.openExternal"></button>
+      <button role="menuitem" data-action="reveal" data-i18n="toolbar.revealInOS"></button>
+      <button role="menuitem" data-action="copy" data-i18n="toolbar.copyPath"></button>
       <hr />
-      <button role="menuitem" data-action="add">파일 추가…</button>
-      <button role="menuitem" data-action="move">이동…</button>
-      <button role="menuitem" data-action="rename">이름 변경…</button>
+      <button role="menuitem" data-action="add" data-i18n="toolbar.addFiles"></button>
+      <button role="menuitem" data-action="move" data-i18n="toolbar.move"></button>
+      <button role="menuitem" data-action="rename" data-i18n="toolbar.rename"></button>
       <button
         role="menuitem"
         data-action="trash"
         class="danger"
-        title="확인 후 휴지통으로 이동"
-      >
-        삭제…
-      </button>
+        data-i18n-title="toolbar.deleteTitle"
+        data-i18n="toolbar.delete"
+      ></button>
     </div>
+    <script nonce="{{nonce}}" type="application/json" id="i18n">{{i18n}}</script>
     <script nonce="{{nonce}}" src="{{scriptUri}}"></script>
   </body>
 </html>

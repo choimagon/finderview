@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Localize the FinderView interface, dialogs, and error messages into English, Simplified Chinese, and Traditional Chinese, in addition to Korean. Select the language with the new `finderview.language` setting (`auto` follows the VS Code display language).
+
 ## 0.2.4
 
 - Rename the OS file-manager context action to “Finder / 파일 탐색기에서 열기”.

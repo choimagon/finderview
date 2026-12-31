@@ -11,6 +11,7 @@ import {
 } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { FileService } from "./fileService";
+import { t } from "./i18n";
 
 export type ConflictChoice = "overwrite" | "rename" | "skip" | "cancel";
 export interface OperationDialogs {
@@ -22,29 +23,29 @@ const defaultDialogs: OperationDialogs = {
     const choice = await vscode.window.showQuickPick(
       [
         {
-          label: "덮어쓰기",
-          description: "기존 항목을 휴지통에 보관한 뒤 교체",
+          label: t("dialog.overwrite"),
+          description: t("dialog.overwriteDescription"),
           value: "overwrite" as const,
         },
         {
-          label: "다른 이름으로 저장",
-          description: "기존 항목 유지",
+          label: t("dialog.saveAs"),
+          description: t("dialog.saveAsDescription"),
           value: "rename" as const,
         },
         {
-          label: "건너뛰기",
-          description: "이 항목만 처리하지 않음",
+          label: t("dialog.skip"),
+          description: t("dialog.skipDescription"),
           value: "skip" as const,
         },
         {
-          label: "취소",
-          description: "이번 작업 중단",
+          label: t("dialog.cancel"),
+          description: t("dialog.cancelDescription"),
           value: "cancel" as const,
         },
       ],
       {
-        title: `같은 이름이 이미 있습니다: ${name}`,
-        placeHolder: "처리 방법을 선택하세요",
+        title: t("dialog.conflictTitle", { name }),
+        placeHolder: t("dialog.conflictPlaceholder"),
         ignoreFocusOut: true,
       },
     );
@@ -52,14 +53,14 @@ const defaultDialogs: OperationDialogs = {
   },
   async name(current) {
     return vscode.window.showInputBox({
-      title: "이름 변경",
-      prompt: "파일 또는 폴더의 새 이름",
+      title: t("dialog.renameTitle"),
+      prompt: t("dialog.renamePrompt"),
       value: current,
       ignoreFocusOut: true,
       validateInput: (value) =>
         validName(value)
           ? undefined
-          : "폴더 경로가 아닌 파일/폴더 이름만 입력하세요.",
+          : t("dialog.invalidNameHint"),
     });
   },
 };
@@ -85,19 +86,20 @@ export class FileOperations implements vscode.Disposable {
   private uploads = new Map<string, Upload>();
   constructor(
     private files: FileService,
-    private confirm: (message: string) => Promise<boolean> = async (message) =>
-      (await vscode.window.showWarningMessage(
-        message,
-        { modal: true },
-        "휴지통으로 이동",
-      )) === "휴지통으로 이동",
+    private confirm: (message: string) => Promise<boolean> = async (message) => {
+      const action = t("dialog.moveToTrash");
+      return (
+        (await vscode.window.showWarningMessage(message, { modal: true }, action)) ===
+        action
+      );
+    },
     private dialogs: OperationDialogs = defaultDialogs,
   ) {}
 
   private trusted() {
     if (!vscode.workspace.isTrusted)
       throw new Error(
-        "파일 변경에는 신뢰할 수 있는 워크스페이스가 필요합니다.",
+        t("error.trustedRequired"),
       );
   }
   private async directory(value: string) {
@@ -106,7 +108,7 @@ export class FileOperations implements vscode.Disposable {
     if (
       !((await vscode.workspace.fs.stat(uri)).type & vscode.FileType.Directory)
     )
-      throw new Error("대상 폴더를 선택하세요.");
+      throw new Error(t("error.selectDestinationFolder"));
     return uri;
   }
   private async sources(values: string[]) {
@@ -117,7 +119,7 @@ export class FileOperations implements vscode.Disposable {
       values.length > 10000 ||
       values.some((value) => typeof value !== "string")
     )
-      throw new Error("파일 또는 폴더를 선택하세요.");
+      throw new Error(t("status.selectFileOrFolder"));
     const sources = await Promise.all(
       [...new Set(values)].map((value) => this.files.validate(value)),
     );
@@ -127,7 +129,7 @@ export class FileOperations implements vscode.Disposable {
           (root) => root.uri.toString() === source.toString(),
         )
       )
-        throw new Error("워크스페이스 루트는 이동하거나 삭제할 수 없습니다.");
+        throw new Error(t("error.rootNotMovable"));
     }
     return sources.filter(
       (source) =>
@@ -152,7 +154,7 @@ export class FileOperations implements vscode.Disposable {
       throw error;
     }
     throw new Error(
-      `같은 이름이 이미 있습니다: ${path.posix.basename(uri.path)}. 덮어쓰지 않았습니다.`,
+      t("error.nameExistsNotOverwritten", { name: path.posix.basename(uri.path) }),
     );
   }
   async transfer(values: string[], target: string, copy = false) {
@@ -163,8 +165,8 @@ export class FileOperations implements vscode.Disposable {
   async addFromPicker(target: string) {
     const directory = await this.directory(target);
     const sources = await vscode.window.showOpenDialog({
-      title: "FinderView에 복사할 파일 선택",
-      openLabel: "파일 추가",
+      title: t("dialog.pickFilesTitle"),
+      openLabel: t("dialog.pickFilesOpenLabel"),
       canSelectFiles: true,
       canSelectFolders: false,
       canSelectMany: true,
@@ -178,7 +180,7 @@ export class FileOperations implements vscode.Disposable {
         (root) => root.uri.toString() === uri.toString(),
       )
     )
-      throw new Error("워크스페이스 루트는 변경할 수 없습니다.");
+      throw new Error(t("error.rootNotRenamable"));
   }
   private async existing(
     uri: vscode.Uri,
@@ -214,7 +216,7 @@ export class FileOperations implements vscode.Disposable {
       if (choice === "overwrite") {
         if (names.has(key))
           throw new Error(
-            "같은 작업에서 대상 이름을 중복 사용할 수 없습니다. 다른 이름을 선택하세요.",
+            t("error.duplicateDestinationName"),
           );
         await this.files.validate(destination.toString());
         names.add(key);
@@ -225,13 +227,13 @@ export class FileOperations implements vscode.Disposable {
       );
       if (newName === undefined) return { cancel: true } as const;
       if (!validName(newName))
-        throw new Error("유효하지 않은 파일/폴더 이름입니다.");
+        throw new Error(t("error.invalidName"));
       destination = vscode.Uri.joinPath(
         vscode.Uri.joinPath(destination, ".."),
         newName,
       );
     }
-    throw new Error("이름 충돌을 해결하지 못했습니다.");
+    throw new Error(t("error.conflictUnresolved"));
   }
   private async noOverlap(source: vscode.Uri, destination: vscode.Uri) {
     if (
@@ -258,7 +260,7 @@ export class FileOperations implements vscode.Disposable {
           : to.normalize("NFC").toLowerCase();
       if (left === right || left.startsWith(right.replace(/\/$/, "") + "/"))
         throw new Error(
-          "자기 자신 또는 원본을 포함하는 상위 폴더를 덮어쓸 수 없습니다.",
+          t("error.cannotOverwriteSelf"),
         );
     }
   }
@@ -284,7 +286,7 @@ export class FileOperations implements vscode.Disposable {
         source.authority === directory.authority &&
         directory.path.startsWith(source.path.replace(/\/$/, "") + "/")
       )
-        throw new Error("폴더를 자기 하위 폴더로 옮기거나 복사할 수 없습니다.");
+        throw new Error(t("error.cannotMoveIntoChild"));
       if (
         source.scheme === "file" &&
         directory.scheme === "file" &&
@@ -303,7 +305,7 @@ export class FileOperations implements vscode.Disposable {
             !path.isAbsolute(relative))
         )
           throw new Error(
-            "폴더를 자기 자신 또는 하위 폴더로 옮길 수 없습니다.",
+            t("error.cannotMoveIntoItself"),
           );
       }
       const resolved = await this.resolveDestination(
@@ -335,7 +337,7 @@ export class FileOperations implements vscode.Disposable {
       }
     } catch (error) {
       throw new Error(
-        `${completed}개 완료 후 중단했습니다. ${error instanceof Error ? error.message : String(error)}`,
+        t("error.stoppedAfter", { completed, error: error instanceof Error ? error.message : String(error) }),
       );
     }
     return completed;
@@ -347,7 +349,7 @@ export class FileOperations implements vscode.Disposable {
       ignoreIfExists: false,
     });
     if (!(await vscode.workspace.applyEdit(edit)))
-      throw new Error("VS Code가 파일 이동/이름 변경을 완료하지 못했습니다.");
+      throw new Error(t("error.moveRenameFailed"));
   }
   private async replaceExisting(
     destination: vscode.Uri,
@@ -367,7 +369,7 @@ export class FileOperations implements vscode.Disposable {
       current.ctime !== expected.ctime
     )
       throw new Error(
-        "덮어쓰기 확인 후 대상이 변경되었습니다. 다시 시도하세요.",
+        t("error.destinationChanged"),
       );
     // Never silently delete permanently when the trash provider is unavailable.
     await vscode.workspace.fs.delete(destination, {
@@ -380,7 +382,7 @@ export class FileOperations implements vscode.Disposable {
     const name = await this.dialogs.name(path.posix.basename(source.path));
     if (name === undefined) return 0;
     if (!validName(name))
-      throw new Error("유효하지 않은 파일/폴더 이름입니다.");
+      throw new Error(t("error.invalidName"));
     const parent = vscode.Uri.joinPath(source, "..");
     const destination = vscode.Uri.joinPath(parent, name);
     if (source.toString() === destination.toString()) return 0;
@@ -424,7 +426,7 @@ export class FileOperations implements vscode.Disposable {
       .join("\n");
     if (
       !(await this.confirm(
-        `${sources.length}개 항목을 휴지통으로 이동할까요? 폴더를 선택하면 하위 항목도 함께 이동합니다.\n\n${names}${sources.length > 5 ? "\n…" : ""}`,
+        t("dialog.trashConfirm", { count: sources.length, names, more: sources.length > 5 ? "\n…" : "" }),
       ))
     )
       return 0;
@@ -440,7 +442,7 @@ export class FileOperations implements vscode.Disposable {
       }
     } catch (error) {
       throw new Error(
-        `${completed}개 항목을 휴지통으로 이동한 뒤 중단했습니다. 영구 삭제는 하지 않습니다. ${String(error)}`,
+        t("error.stoppedAfterTrash", { completed, error: String(error) }),
       );
     }
     return completed;
@@ -458,13 +460,13 @@ export class FileOperations implements vscode.Disposable {
           (part) => !part || part === "." || part === ".." || /[:]/.test(part),
         )
     )
-      throw new Error("유효하지 않은 파일 경로입니다.");
+      throw new Error(t("error.invalidPath"));
     return value;
   }
   async startUpload(target: string) {
     await this.directory(target);
     if (this.uploads.size >= 4)
-      throw new Error("진행 중인 파일 추가를 먼저 완료하세요.");
+      throw new Error(t("error.finishUploadFirst"));
     const id = randomUUID();
     const directory = await mkdtemp(
       path.join(os.tmpdir(), "finderview-import-"),
@@ -481,7 +483,7 @@ export class FileOperations implements vscode.Disposable {
   ) {
     this.trusted();
     const session = this.uploads.get(id);
-    if (!session) throw new Error("파일 추가 세션이 만료되었습니다.");
+    if (!session) throw new Error(t("error.uploadExpired"));
     const relative = this.relative(relativePath);
     const destination = path.join(session.directory, ...relative.split("/"));
     if (directory) {
@@ -495,13 +497,13 @@ export class FileOperations implements vscode.Disposable {
         data,
       )
     )
-      throw new Error("파일 데이터가 올바르지 않습니다.");
+      throw new Error(t("error.invalidFileData"));
     const bytes = Buffer.from(data, "base64");
     const current = session.files.get(relative);
     if (offset !== (current ?? 0) || !Number.isSafeInteger(offset))
-      throw new Error("파일 전송 순서가 올바르지 않습니다.");
+      throw new Error(t("error.invalidTransferOrder"));
     if (session.total + bytes.length > 1024 * 1024 * 1024)
-      throw new Error("한 번에 추가할 수 있는 파일 총 크기는 1GB입니다.");
+      throw new Error(t("status.tooLarge"));
     await mkdir(path.dirname(destination), { recursive: true });
     if (current === undefined)
       await writeFile(destination, bytes, { flag: "wx" });
@@ -511,7 +513,7 @@ export class FileOperations implements vscode.Disposable {
   }
   async finishUpload(id: string) {
     const session = this.uploads.get(id);
-    if (!session) throw new Error("파일 추가 세션이 만료되었습니다.");
+    if (!session) throw new Error(t("error.uploadExpired"));
     try {
       const directory = await this.directory(session.target);
       const staged = await vscode.workspace.fs.readDirectory(
