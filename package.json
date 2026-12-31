@@ -16,7 +16,8 @@
     "workspace"
   ],
   "activationEvents": [
-    "onCommand:columnExplorer.open"
+    "onCommand:columnExplorer.open",
+    "onView:finderview.view"
   ],
   "contributes": {
     "commands": [
@@ -37,9 +38,40 @@
         }
       ]
     },
+    "viewsContainers": {
+      "panel": [
+        {
+          "id": "finderview",
+          "title": "FinderView",
+          "icon": "media/finderview-dark.svg"
+        }
+      ]
+    },
+    "views": {
+      "finderview": [
+        {
+          "type": "webview",
+          "id": "finderview.view",
+          "name": "FinderView"
+        }
+      ]
+    },
     "configuration": {
       "title": "FinderView",
       "properties": {
+        "finderview.openLocation": {
+          "type": "string",
+          "enum": [
+            "panel",
+            "editor"
+          ],
+          "enumDescriptions": [
+            "Dock in the bottom Panel",
+            "Open as an editor tab"
+          ],
+          "default": "panel",
+          "description": "Where FinderView opens. 'panel' docks it in the bottom Panel; 'editor' opens it as an editor tab."
+        },
         "finderview.language": {
           "type": "string",
           "enum": [

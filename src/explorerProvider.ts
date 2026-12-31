@@ -9,6 +9,10 @@ import {
   Column,
   OperationMessage,
 } from "./messageTypes";
+export interface WebviewHost {
+  readonly webview: vscode.Webview;
+  onDidDispose(listener: () => void): vscode.Disposable;
+}
 export class ExplorerProvider implements vscode.Disposable {
   readonly files = new FileService();
   readonly operations = new FileOperations(this.files);
@@ -30,13 +34,14 @@ export class ExplorerProvider implements vscode.Disposable {
   private disposed = false;
   private initialLocation?: vscode.Uri;
   constructor(
-    private panel: vscode.WebviewPanel,
+    private host: WebviewHost,
     private extensionUri: vscode.Uri,
     initialLocation?: vscode.Uri,
+    private hostKind: "editor" | "panel" = "editor",
   ) {
     this.initialLocation = initialLocation;
     this.disposables.push(
-      panel.webview.onDidReceiveMessage((m) => {
+      host.webview.onDidReceiveMessage((m) => {
         void this.receive(m);
       }),
       vscode.workspace.onDidChangeConfiguration((event) => {
@@ -54,7 +59,7 @@ export class ExplorerProvider implements vscode.Disposable {
       }),
     );
     this.watch();
-    this.disposables.push(panel.onDidDispose(() => this.dispose()));
+    this.disposables.push(host.onDidDispose(() => this.dispose()));
   }
   private watch() {
     for (const watcher of this.watchers) watcher.dispose();
@@ -82,7 +87,7 @@ export class ExplorerProvider implements vscode.Disposable {
     }
   }
   async initialize() {
-    const webview = this.panel.webview;
+    const webview = this.host.webview;
     const media = vscode.Uri.joinPath(this.extensionUri, "media");
     const html = Buffer.from(
       await vscode.workspace.fs.readFile(
@@ -94,6 +99,7 @@ export class ExplorerProvider implements vscode.Disposable {
       cspSource: webview.cspSource,
       nonce: randomBytes(24).toString("hex"),
       lang: locale,
+      hostClass: this.hostKind === "panel" ? "host-panel" : "host-editor",
       i18n: JSON.stringify(messages[locale]).replace(/</g, "\\u003c"),
       scriptUri: webview
         .asWebviewUri(vscode.Uri.joinPath(media, "explorer.js"))
@@ -108,7 +114,7 @@ export class ExplorerProvider implements vscode.Disposable {
     );
   }
   private emit() {
-    if (!this.disposed) void this.panel.webview.postMessage(this.state);
+    if (!this.disposed) void this.host.webview.postMessage(this.state);
   }
   async receive(raw: unknown): Promise<void> {
     if (!raw || typeof raw !== "object" || !("type" in raw)) return;
@@ -310,7 +316,7 @@ export class ExplorerProvider implements vscode.Disposable {
       )
         this.state.operationBusy = false;
       if (!chunk || !reply.ok) this.emit();
-      if (!this.disposed) await this.panel.webview.postMessage(reply);
+      if (!this.disposed) await this.host.webview.postMessage(reply);
     }
   }
   async select(uri: string, index: number, toggle = false) {
